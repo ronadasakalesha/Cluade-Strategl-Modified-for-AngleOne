@@ -36,6 +36,7 @@ def run_full_backtest(symbols: list[str] = UNIVERSE) -> None:
             raw = fetch_intraday(sym)
             raw = filter_session(raw, SESSION_START, SESSION_END)
             raw = apply_all(raw)
+            raw.attrs["symbol"] = sym          # needed for long-only blocklist
             sig = generate_signals(raw, nifty_df)
             trades, eq = run_backtest(sym, sig, CAPITAL)
             print(f"{len(trades)} trades")

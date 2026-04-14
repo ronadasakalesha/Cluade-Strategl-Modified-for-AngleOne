@@ -47,7 +47,6 @@ def generate_signals(df: pd.DataFrame, nifty_df: pd.DataFrame | None = None) -> 
 
     # ── Nifty trend filter (optional) ─────────────────────────────────────────
     if nifty_df is not None and not nifty_df.empty:
-        # Resample Nifty to minute-level and forward-fill to align with 5-min bars
         nifty_aligned = (
             nifty_df[["close", "ema21"]]
             .resample("1min").ffill()
@@ -59,6 +58,13 @@ def generate_signals(df: pd.DataFrame, nifty_df: pd.DataFrame | None = None) -> 
         df["nifty_bull"] = True
         df["nifty_bear"] = True
 
+    # ── Step 2: Monday filter (v2) ────────────────────────────────────────────
+    from config import SKIP_MONDAY
+    if SKIP_MONDAY:
+        is_monday = pd.Series(df.index).dt.day_of_week.values == 0
+        df["nifty_bull"] = df["nifty_bull"] & ~is_monday
+        df["nifty_bear"] = df["nifty_bear"] & ~is_monday
+
     # ── Composite signal ──────────────────────────────────────────────────────
     long_cond  = df["c1_long"]  & df["c2_long"]  & df["c3_long"]  & df["c4"] & df["nifty_bull"]
     short_cond = df["c1_short"] & df["c2_short"] & df["c3_short"] & df["c4"] & df["nifty_bear"]
@@ -66,6 +72,12 @@ def generate_signals(df: pd.DataFrame, nifty_df: pd.DataFrame | None = None) -> 
     df["signal"] = "FLAT"
     df.loc[long_cond,  "signal"] = "LONG"
     df.loc[short_cond, "signal"] = "SHORT"
+
+    # ── Step 3: Long-only symbol blocklist (v2) ───────────────────────────────
+    from config import LONG_ONLY_SYMBOLS
+    symbol = df.attrs.get("symbol", "")
+    if symbol in LONG_ONLY_SYMBOLS:
+        df.loc[df["signal"] == "SHORT", "signal"] = "FLAT"
 
     # Count how many of 4 conditions are met (useful for debugging)
     df["conditions_met_long"]  = (df["c1_long"].astype(int) + df["c2_long"].astype(int) +

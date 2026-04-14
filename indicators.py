@@ -99,6 +99,57 @@ def add_nifty_trend(nifty_df: pd.DataFrame) -> pd.DataFrame:
 
 # ── Convenience: apply all ───────────────────────────────────────────────────
 
+def add_candle_body_filter(df: pd.DataFrame) -> pd.DataFrame:
+    """
+    Step 4: body_ok = True when |close-open| >= CANDLE_BODY_MIN_RATIO × (high-low).
+    Eliminates doji and spinning-top entry bars.
+    Activate by adding '& df["body_ok"]' to long_cond / short_cond in signals.py.
+    """
+    from config import CANDLE_BODY_MIN_RATIO
+    df = df.copy()
+    body   = (df["close"] - df["open"]).abs()
+    rng    = (df["high"] - df["low"]).replace(0, np.nan)
+    df["body_ok"] = (body / rng) >= CANDLE_BODY_MIN_RATIO
+    df["body_ok"] = df["body_ok"].fillna(False)
+    return df
+
+
+def add_adx(df: pd.DataFrame) -> pd.DataFrame:
+    """
+    Step 5: Pure-pandas ADX(14).
+    Adds columns: plus_di, minus_di, adx.
+    Activate by adding '& (df["adx"] >= ADX_MIN)' to signals.py composites.
+    """
+    from config import ADX_PERIOD
+    df = df.copy()
+    high, low, close = df["high"], df["low"], df["close"]
+    prev_close = close.shift(1)
+
+    tr = pd.concat([
+        high - low,
+        (high - prev_close).abs(),
+        (low  - prev_close).abs(),
+    ], axis=1).max(axis=1)
+
+    plus_dm  = high.diff().clip(lower=0)
+    minus_dm = (-low.diff()).clip(lower=0)
+    cross_mask = plus_dm >= minus_dm
+    minus_dm[cross_mask]  = 0
+    plus_dm[~cross_mask]  = 0
+
+    alpha = 1 / ADX_PERIOD
+    atr    = tr.ewm(alpha=alpha, min_periods=ADX_PERIOD, adjust=False).mean()
+    plus_s = plus_dm.ewm(alpha=alpha, min_periods=ADX_PERIOD, adjust=False).mean()
+    minus_s= minus_dm.ewm(alpha=alpha, min_periods=ADX_PERIOD, adjust=False).mean()
+
+    df["plus_di"]  = 100 * plus_s  / atr.replace(0, np.nan)
+    df["minus_di"] = 100 * minus_s / atr.replace(0, np.nan)
+    dx_num = (df["plus_di"] - df["minus_di"]).abs()
+    dx_den = (df["plus_di"] + df["minus_di"]).replace(0, np.nan)
+    df["adx"] = (100 * dx_num / dx_den).ewm(alpha=alpha, min_periods=ADX_PERIOD, adjust=False).mean()
+    return df
+
+
 def apply_all(df: pd.DataFrame) -> pd.DataFrame:
     df = add_vwap(df)
     df = add_emas(df)

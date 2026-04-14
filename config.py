@@ -2,11 +2,14 @@
 # Change values here; nothing else needs editing.
 
 UNIVERSE = [
-    "RELIANCE.NS", "HDFCBANK.NS", "ICICIBANK.NS", "INFY.NS", "TCS.NS",
-    "KOTAKBANK.NS", "AXISBANK.NS", "SBIN.NS", "BAJFINANCE.NS",
-    "HINDUNILVR.NS", "LT.NS", "WIPRO.NS", "TATAMOTORS.NS",
-    "MARUTI.NS", "ULTRACEMCO.NS", "SUNPHARMA.NS", "TITAN.NS",
-    "POWERGRID.NS", "NTPC.NS", "ADANIPORTS.NS",
+    # Tier 1 — proven ≥ 70% WR in v1 backtest
+    "HDFCBANK.NS", "BAJFINANCE.NS", "POWERGRID.NS", "INFY.NS",
+    "MARUTI.NS", "TITAN.NS", "SUNPHARMA.NS", "WIPRO.NS",
+    # Tier 2 — solid, kept under review
+    "SBIN.NS", "RELIANCE.NS", "LT.NS", "ADANIPORTS.NS",
+    "HINDUNILVR.NS", "AXISBANK.NS", "KOTAKBANK.NS", "ICICIBANK.NS",
+    # Removed v1→v2: TCS.NS (60.0%), NTPC.NS (59.1%), ULTRACEMCO.NS (55.6%)
+    # Removed: TATAMOTORS.NS (data issue). Replace with "M&M.NS" if desired.
 ]
 
 NIFTY_INDEX = "^NSEI"          # 15-min trend filter symbol
@@ -47,3 +50,14 @@ RISK_PER_TRADE  = 0.01          # 1 % of capital at risk per trade
 MAX_TRADES_DAY  = 3
 MAX_CONSEC_LOSS = 2             # stop trading day after N consecutive losses
 MAX_DAILY_DD    = 0.02          # stop if daily drawdown > 2 % of capital
+
+# ── v2 improvements ───────────────────────────────────────────────────────────
+SKIP_MONDAY          = True     # Step 2: Monday WR was 63.7% vs 69.1% rest
+LONG_ONLY_SYMBOLS    = [        # Step 3: block SHORTs on weak-short symbols
+    "ICICIBANK.NS",             #   SHORT WR 55.3%
+    "AXISBANK.NS",              #   SHORT WR 56.4%
+    "LT.NS",                    #   SHORT WR 57.6%
+]
+CANDLE_BODY_MIN_RATIO = 0.50    # Step 4 (next): body ≥ 50% of bar range
+ADX_PERIOD            = 14      # Step 5 (next): ADX trending filter
+ADX_MIN               = 20
