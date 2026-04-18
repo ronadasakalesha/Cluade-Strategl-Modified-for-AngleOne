@@ -10,23 +10,32 @@ from config import (
 
 def generate_signals(df: pd.DataFrame, nifty_df: pd.DataFrame | None = None) -> pd.DataFrame:
     """
-    Evaluate all four entry conditions on every bar and emit LONG / SHORT / FLAT.
+    Evaluate all entry conditions on every bar and emit LONG / SHORT / FLAT.
 
-    Conditions for LONG:
+    Conditions for LONG (all 6 must be True):
       1. close > vwap
       2. ema9  > ema21
       3. RSI(14) in [52, 68]
       4. vol_surge == True
-      5. (optional) Nifty 15-min close > Nifty ema21
+      5. Nifty 15-min close > Nifty ema21  (+ Monday blocked)
+      6. body_ok — |close-open| >= 50% of bar range  ← v4: candle quality gate
 
-    Conditions for SHORT:
+    Conditions for SHORT (all 6 must be True):
       1. close < vwap
       2. ema9  < ema21
       3. RSI(14) in [32, 48]
       4. vol_surge == True
-      5. (optional) Nifty 15-min close < Nifty ema21
+      5. Nifty 15-min close < Nifty ema21  (+ Monday blocked)
+      6. body_ok — |close-open| >= 50% of bar range  ← v4: candle quality gate
 
-    Returns the input df with extra diagnostic columns and a 'signal' column.
+    Post-signal filters:
+      - LONG_ONLY_SYMBOLS: SHORT flipped to FLAT for specific stocks
+
+    ADX note (v3 post-mortem): ADX gate removed — anti-predictive on BAJFINANCE,
+    SUNPHARMA, POWERGRID, RELIANCE at 5-min granularity. ADX column still computed
+    in indicators.py for analysis but NOT used as a gate here.
+
+    Returns the input df with diagnostic columns and a 'signal' column.
     """
     df = df.copy()
 
@@ -45,7 +54,13 @@ def generate_signals(df: pd.DataFrame, nifty_df: pd.DataFrame | None = None) -> 
 
     df["c4"] = df["vol_surge"]
 
-    # ── Nifty trend filter (optional) ─────────────────────────────────────────
+    # ── Condition 6 — candle body quality gate (v4) ───────────────────────────
+    # body_ok pre-computed by add_candle_body_filter() inside apply_all().
+    # Eliminates doji/spinning-top bars. Uniform across all stocks — no
+    # per-symbol inversion risk (unlike ADX which failed on 5-min NSE data).
+    df["c5_body"] = df["body_ok"]
+
+    # ── Nifty trend filter ────────────────────────────────────────────────────
     if nifty_df is not None and not nifty_df.empty:
         nifty_aligned = (
             nifty_df[["close", "ema21"]]
@@ -65,25 +80,29 @@ def generate_signals(df: pd.DataFrame, nifty_df: pd.DataFrame | None = None) -> 
         df["nifty_bull"] = df["nifty_bull"] & ~is_monday
         df["nifty_bear"] = df["nifty_bear"] & ~is_monday
 
-    # ── Composite signal ──────────────────────────────────────────────────────
-    long_cond  = df["c1_long"]  & df["c2_long"]  & df["c3_long"]  & df["c4"] & df["nifty_bull"]
-    short_cond = df["c1_short"] & df["c2_short"] & df["c3_short"] & df["c4"] & df["nifty_bear"]
+    # ── Composite signal — all 6 conditions required ─────────────────────────
+    long_cond  = (df["c1_long"]  & df["c2_long"]  & df["c3_long"]
+                  & df["c4"] & df["c5_body"] & df["nifty_bull"])
+    short_cond = (df["c1_short"] & df["c2_short"] & df["c3_short"]
+                  & df["c4"] & df["c5_body"] & df["nifty_bear"])
 
     df["signal"] = "FLAT"
     df.loc[long_cond,  "signal"] = "LONG"
     df.loc[short_cond, "signal"] = "SHORT"
 
-    # ── Step 3: Long-only symbol blocklist (v2) ───────────────────────────────
+    # ── Steps 3 & 7: Long-only symbol blocklist ───────────────────────────────
     from config import LONG_ONLY_SYMBOLS
     symbol = df.attrs.get("symbol", "")
     if symbol in LONG_ONLY_SYMBOLS:
         df.loc[df["signal"] == "SHORT", "signal"] = "FLAT"
 
-    # Count how many of 4 conditions are met (useful for debugging)
-    df["conditions_met_long"]  = (df["c1_long"].astype(int) + df["c2_long"].astype(int) +
-                                   df["c3_long"].astype(int) + df["c4"].astype(int))
+    # ── Debug counters — conditions met per bar ───────────────────────────────
+    df["conditions_met_long"]  = (df["c1_long"].astype(int)  + df["c2_long"].astype(int) +
+                                   df["c3_long"].astype(int)  + df["c4"].astype(int) +
+                                   df["c5_body"].astype(int))
     df["conditions_met_short"] = (df["c1_short"].astype(int) + df["c2_short"].astype(int) +
-                                   df["c3_short"].astype(int) + df["c4"].astype(int))
+                                   df["c3_short"].astype(int) + df["c4"].astype(int) +
+                                   df["c5_body"].astype(int))
     return df
 
 

@@ -151,10 +151,16 @@ def add_adx(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def apply_all(df: pd.DataFrame) -> pd.DataFrame:
+    """
+    Apply all indicators to a raw OHLCV DataFrame.
+    v3: ADX is now computed here and gated in signals.py (ADX_MIN = 20).
+    """
     df = add_vwap(df)
     df = add_emas(df)
     df = add_rsi(df)
     df = add_volume_surge(df)
+    df = add_adx(df)              # v3: ADX trending filter — active
+    df = add_candle_body_filter(df)  # v4 ready: wired but not yet gated in signals
     df.dropna(inplace=True)
     return df
 
