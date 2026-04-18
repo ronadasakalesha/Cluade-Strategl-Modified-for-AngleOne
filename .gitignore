@@ -6,3 +6,4 @@ trade_journal.html
 .idea/
 .vscode/
 *.log
+.env

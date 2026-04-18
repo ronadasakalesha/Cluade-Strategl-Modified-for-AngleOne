@@ -81,3 +81,32 @@ CANDLE_BODY_MIN_RATIO = 0.50    # |close-open| must be >= 50% of (high-low)
 # NOT active in signals.py — see post-mortem in signals.py docstring.
 ADX_PERIOD            = 14
 ADX_MIN               = 20
+
+import os
+from pathlib import Path
+from dotenv import load_dotenv
+
+# Load variables from .env file (Absolute path for compatibility with PythonAnywhere)
+BASE_DIR = Path(__file__).resolve().parent
+load_dotenv(BASE_DIR / ".env")
+
+# ── Angle One SmartAPI Credentials ──────────────────────────────────────────
+# Get these from https://smartapi.angelbroking.com/
+ANGLE_API_KEY      = os.getenv("ANGLE_API_KEY", "YOUR_API_KEY")
+ANGLE_CLIENT_ID    = os.getenv("ANGLE_CLIENT_ID", "YOUR_CLIENT_ID")
+ANGLE_PASSWORD     = os.getenv("ANGLE_PASSWORD", "YOUR_PASSWORD")
+ANGLE_TOTP_SECRET  = os.getenv("ANGLE_TOTP_SECRET", "YOUR_TOTP_SECRET_KEY")
+
+# ── Telegram Bot Configuration ──────────────────────────────────────────────
+# Create a bot via @BotFather and get chat ID via @userinfobot
+TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "YOUR_BOT_TOKEN")
+TELEGRAM_CHAT_ID   = os.getenv("TELEGRAM_CHAT_ID", "YOUR_CHAT_ID")
+
+# ── Live Monitoring Settings ────────────────────────────────────────────────
+POLL_INTERVAL_SEC  = 30       # How often to check for new candle completion
+LIVE_INTERVAL      = "FIVE_MINUTE"  # Angle One interval sync with 5m backtest
+LIVE_TREND_INTERVAL= "FIFTEEN_MINUTE"
+
+# ── Live Execution Toggles ──────────────────────────────────────────────────
+ENABLE_TELEGRAM    = True     # Send alerts to Telegram
+ENABLE_ORDERS      = False    # IMPORTANT: Keep False until alerts are verified
