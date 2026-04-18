@@ -1,0 +1,9 @@
+# Bare essentials for Live Monitoring only
+# Removed matplotlib and yfinance to save disk space on PythonAnywhere
+pandas>=2.1.0
+numpy>=1.26.0
+pytz>=2024.1
+smartapi-python
+pyotp
+requests
+python-dotenv
